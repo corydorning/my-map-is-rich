@@ -1213,12 +1213,26 @@ local function IsGhost()
     return UnitIsGhost and UnitIsGhost("player") and true or false
 end
 
+local ghostWait = false      -- (le corps redemandé dans un instant : T.CheckGhost)
+
 function T.CheckGhost()
     if not (ns.db and ns.db.options.travel) then return end
     if IsGhost() then
         if not ns.db.options.travelCorpse or (state and state.goal.corpse) then return end
         local point = CorpsePoint()
-        if not point then return end
+        -- (le jeu ne sait où est le corps qu'un instant après la libération,
+        -- sans événement pour le dire : redemandé chaque seconde jusque-là,
+        -- une seule attente à la fois)
+        if not point then
+            if not ghostWait then
+                ghostWait = true
+                C_Timer.After(TICK, function()
+                    ghostWait = false
+                    T.CheckGhost()
+                end)
+            end
+            return
+        end
         point.corpse = true
         -- (la destination en cours attend la résurrection)
         if state then stash = state.goal end
